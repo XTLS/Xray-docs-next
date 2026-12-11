@@ -119,6 +119,26 @@ FinalMask 在核心处理完包括 TLS/REALITY 在内的传输层加密后，对
 
 `clients[n][m].packet`: 添加固定数据，与 `rand` 冲突。
 
+### proxy-protocol
+
+```json
+{
+  "type": "proxy-protocol",
+  // [!field focus]
+  "settings": {
+    "version": 2
+  }
+}
+```
+
+出站在 TCP 连接建立后先发送 PROXY protocol 头，将入站连接的源 IP 和端口传给后端。若无法获取入站源地址，则使用出站连接的本地地址。
+
+入站启用时则要求对端发送 PROXY protocol 头并按信息覆盖远程地址。
+
+> `version`: number
+
+出站发送的 PROXY protocol 版本，可选 `1` 或 `2`，默认 `2`。
+
 ### fragment
 
 ```json

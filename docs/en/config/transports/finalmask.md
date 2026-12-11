@@ -119,6 +119,26 @@ See the fields for each type below.
 
 `clients[n][m].packet`: adds fixed data. Conflicts with `rand`.
 
+### proxy-protocol
+
+```json
+{
+  "type": "proxy-protocol",
+  // [!field focus]
+  "settings": {
+    "version": 2
+  }
+}
+```
+
+On an outbound TCP connection, Xray first sends a PROXY protocol header containing the source IP address and port of the inbound connection. If the source address is unavailable, Xray uses the local address of the outbound connection.
+
+When this mask is enabled on an inbound, Xray requires the peer to send a PROXY protocol header and replaces the remote address with the source address specified in the header.
+
+> `version`: number
+
+The PROXY protocol version to send on outbound connections. Allowed values are `1` and `2`. Defaults to `2`.
+
 ### fragment
 
 ```json
