@@ -114,7 +114,7 @@ The example keeps two `freedom` outbounds:
 Assume your internal Web service listens on `192.168.1.123:8888`:
 
 - You need to rewrite the destination address to this internal address on outbound;
-- Because Xray has a default security policy, you also need to explicitly allow the target port in `finalRules`.
+- Because Xray has a default security policy, you also need to explicitly allow the target port in `firewall`.
 
 ```json
 {
@@ -136,7 +136,7 @@ Assume your internal Web service listens on `192.168.1.123:8888`:
       "tag": "reverse-direct",
       "settings": {
         "redirect": "192.168.1.123:8888",
-        "finalRules": [
+        "firewall": [
           {
             "action": "allow",
             "network": "tcp",
@@ -320,7 +320,7 @@ The following example assumes:
       "protocol": "freedom",
       "tag": "home-direct",
       "settings": {
-        "finalRules": [
+        "firewall": [
           {
             "action": "allow",
             "network": "tcp,udp",
@@ -349,7 +349,7 @@ The following example assumes:
 What these rules mean:
 
 - Any traffic entering through `reverse-in` is sent to `home-direct`;
-- Because Xray has a default security policy, you need `finalRules` to explicitly allow access to the home LAN. If you only want to access a NAS at home, it is recommended not to allow all IPs as shown in the example, but only the specific IPs and ports you actually need.
+- Because Xray has a default security policy, you need `firewall` to explicitly allow access to the home LAN. If you only want to access a NAS at home, it is recommended not to allow all IPs as shown in the example, but only the specific IPs and ports you actually need.
 
 ### User Device Configuration
 
@@ -552,7 +552,7 @@ The home-device side is also almost the same as in the second part. This time, h
       "protocol": "freedom",
       "tag": "home-direct",
       "settings": {
-        "finalRules": [
+        "firewall": [
           {
             "action": "allow",
             "network": "tcp,udp",
@@ -581,7 +581,7 @@ The home-device side is also almost the same as in the second part. This time, h
 What these rules mean:
 
 - Any traffic that enters from `reverse-in` is handed to `home-direct`;
-- `home-direct` uses `finalRules` to allow only public-internet traffic.
+- `home-direct` uses `firewall` to allow only public-internet traffic.
 
 ### User Device Configuration
 
@@ -753,7 +753,7 @@ Exactly the same idea, except that the UUIDs are changed to `jp-home-uuid` and `
       "tag": "reverse-direct",
       "settings": {
         "redirect": "192.168.1.123:80",
-        "finalRules": [
+        "firewall": [
           {
             "action": "allow",
             "network": "tcp",
@@ -812,7 +812,7 @@ For example:
       "settings": {
         "redirect": "192.168.1.123:80",
         "proxyProtocol": 1,
-        "finalRules": [
+        "firewall": [
           {
             "action": "allow",
             "network": "tcp",
@@ -891,7 +891,7 @@ At the same time, the VLESS reverse proxy preserves the real visitor source IP. 
       "settings": {
         "redirect": "192.168.1.10:8443",
         "proxyProtocol": 1,
-        "finalRules": [
+        "firewall": [
           {
             "action": "allow",
             "network": "tcp",
@@ -907,7 +907,7 @@ At the same time, the VLESS reverse proxy preserves the real visitor source IP. 
       "settings": {
         "redirect": "192.168.1.20:8080",
         "proxyProtocol": 1,
-        "finalRules": [
+        "firewall": [
           {
             "action": "allow",
             "network": "tcp",
@@ -923,7 +923,7 @@ At the same time, the VLESS reverse proxy preserves the real visitor source IP. 
       "settings": {
         "redirect": "192.168.1.30:80",
         "proxyProtocol": 1,
-        "finalRules": [
+        "firewall": [
           {
             "action": "allow",
             "network": "tcp",
@@ -967,6 +967,6 @@ The following points are more about deployment safety and boundary control. It i
 
 - A UUID used for reverse proxying cannot be shared with normal forward proxy clients. It must be created separately. Also, reverse proxy UUIDs should be protected carefully. Once a client configuration leaks, an attacker may try to hijack your reverse proxy tunnel.
 - For the connection used in private network penetration, even if `XTLS Vision` is enabled, the current practical benefits are still mainly things like `padding`. It is not the same as the commonly discussed "direct exposure" effect. Whether the connection facing end users should also enable XTLS depends on your actual link structure and threat model.
-- The internal `freedom` outbound that receives reverse proxy traffic, often called the `direct` outbound, should be configured according to the principle of least privilege. Set the default outbound to `blackhole`, only route explicitly allowed targets to a dedicated `freedom`, and then use `finalRules` to allow only the necessary addresses and ports.
+- The internal `freedom` outbound that receives reverse proxy traffic, often called the `direct` outbound, should be configured according to the principle of least privilege. Set the default outbound to `blackhole`, only route explicitly allowed targets to a dedicated `freedom`, and then use `firewall` to allow only the necessary addresses and ports.
 - If you are using a penetration service provided by someone else for remote access home, or if you do not fully trust the public VPS, it is recommended not to let reverse proxy traffic land directly on your real internal services. Instead, deploy another server on the internal side with `VLESS Encryption` enabled specifically to receive that traffic, and let it forward traffic to the actual service. This adds authentication and data protection; otherwise anyone with sufficient access to the public server may be able to roam through your internal network.
 - When traffic is delivered to the internal side through inbound protocols such as `VLESS`, the protocol shown by `Source` or `Local` in the routing system is not necessarily the same as the final `Target`. When using conditions such as `source`, `local`, or `network`, rely on the actual traffic shape instead of assuming they are all equivalent.

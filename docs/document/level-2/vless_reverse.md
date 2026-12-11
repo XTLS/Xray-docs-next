@@ -114,7 +114,7 @@ VLESS 反向代理的关键点有两个：
 假设你的内网 Web 服务监听在 `192.168.1.123:8888`：
 
 - 需要在出站时把目标地址改写到这个内网地址；
-- 因为 Xray 存在默认安全策略，还需要在 `finalRules` 里显式放行目标端口。
+- 因为 Xray 存在默认安全策略，还需要在 `firewall` 里显式放行目标端口。
 
 ```json
 {
@@ -136,7 +136,7 @@ VLESS 反向代理的关键点有两个：
       "tag": "reverse-direct",
       "settings": {
         "redirect": "192.168.1.123:8888",
-        "finalRules": [
+        "firewall": [
           {
             "action": "allow",
             "network": "tcp",
@@ -320,7 +320,7 @@ flowchart LR
       "protocol": "freedom",
       "tag": "home-direct",
       "settings": {
-        "finalRules": [
+        "firewall": [
           {
             "action": "allow",
             "network": "tcp,udp",
@@ -349,7 +349,7 @@ flowchart LR
 上面这组规则的含义是：
 
 - 只要流量是从 `reverse-in` 进入的，就转给 `home-direct`；
-- 因为 Xray 存在默认安全策略，需要用 `finalRules` 显式放通家里内网。如果你只是想访问家里 NAS 那么建议你不要像示例配置那样放通全部 IP，而是按实际需要放通指定 IP 和 Port。
+- 因为 Xray 存在默认安全策略，需要用 `firewall` 显式放通家里内网。如果你只是想访问家里 NAS 那么建议你不要像示例配置那样放通全部 IP，而是按实际需要放通指定 IP 和 Port。
 
 ### 用户设备配置
 
@@ -552,7 +552,7 @@ flowchart LR
       "protocol": "freedom",
       "tag": "home-direct",
       "settings": {
-        "finalRules": [
+        "firewall": [
           {
             "action": "allow",
             "network": "tcp,udp",
@@ -581,7 +581,7 @@ flowchart LR
 上面这组规则的含义是：
 
 - 只要流量是从 `reverse-in` 进入的，就转给 `home-direct`；
-- `home-direct` 通过 `finalRules` 只放行公网流量。
+- `home-direct` 通过 `firewall` 只放行公网流量。
 
 ### 用户设备配置
 
@@ -753,7 +753,7 @@ sequenceDiagram
       "tag": "reverse-direct",
       "settings": {
         "redirect": "192.168.1.123:80",
-        "finalRules": [
+        "firewall": [
           {
             "action": "allow",
             "network": "tcp",
@@ -812,7 +812,7 @@ sequenceDiagram
       "settings": {
         "redirect": "192.168.1.123:80",
         "proxyProtocol": 1,
-        "finalRules": [
+        "firewall": [
           {
             "action": "allow",
             "network": "tcp",
@@ -891,7 +891,7 @@ server {
       "settings": {
         "redirect": "192.168.1.10:8443",
         "proxyProtocol": 1,
-        "finalRules": [
+        "firewall": [
           {
             "action": "allow",
             "network": "tcp",
@@ -907,7 +907,7 @@ server {
       "settings": {
         "redirect": "192.168.1.20:8080",
         "proxyProtocol": 1,
-        "finalRules": [
+        "firewall": [
           {
             "action": "allow",
             "network": "tcp",
@@ -923,7 +923,7 @@ server {
       "settings": {
         "redirect": "192.168.1.30:80",
         "proxyProtocol": 1,
-        "finalRules": [
+        "firewall": [
           {
             "action": "allow",
             "network": "tcp",
@@ -967,6 +967,6 @@ server {
 
 - 用于反向代理的 UUID 无法与正向代理（普通客户端）共用，只能单独新建。此外反向代理 UUID 要妥善保管，否则一旦客户端配置泄露，攻击者就可能尝试劫持你的反向代理通道。
 - 用于内网穿透的那条连接，即使开启了 `XTLS Vision`，当前主要获得的也是 `padding` 等收益，并不等同于常说的“裸奔”效果。至于面向最终用户的那条连接是否也要开启 XTLS，需要结合你的链路形态和威胁模型自行评估。
-- 承接反向代理流量的内网 `freedom`（也就是常说的 `direct`）出站，建议按最小权限原则配置。把默认出站设为 `blackhole`，只把允许访问的目标显式路由到专用 `freedom`。再通过 `finalRules` 只放行必要的地址和端口。
+- 承接反向代理流量的内网 `freedom`（也就是常说的 `direct`）出站，建议按最小权限原则配置。把默认出站设为 `blackhole`，只把允许访问的目标显式路由到专用 `freedom`。再通过 `firewall` 只放行必要的地址和端口。
 - 如果你使用的是别人提供的穿透服务用于远程回家，或者你并不完全信任公网 VPS，建议不要让反向代理流量直接落到真实内网业务。可以在内网再部署一个带 `VLESS Encryption` 的服务端专门承接这部分流量，再由它转发给实际业务，以补上身份认证和数据保护，否则有权限接触到公网服务器的人可以漫游你的内网。
 - 通过 `VLESS` 等入站协议把流量送到内网端时，路由系统里看到的 `Source` / `Local` 所属协议，不一定与最终 `Target` 一致。涉及 `source`、`local`、`network` 等条件时，应以实际流量形态为准，不要想当然地把它们等同起来。

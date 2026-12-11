@@ -143,7 +143,7 @@ outbound:
   "settings": {
     "redirect": "127.0.0.1:80",
     // 仅放行 TCP 127.0.0.1:80，阻止其它目标
-    "finalRules": [
+    "firewall": [
       {
         "action": "allow",
         "network": "tcp",
