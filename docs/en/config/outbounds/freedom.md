@@ -3,7 +3,7 @@
 Freedom is a direct outbound protocol and usually the final endpoint for traffic: it receives TCP or UDP traffic from upstream, connects directly to the final destination, and sends and receives data.
 
 ::: warning
-This outbound has a default safety policy in server-side and reverse-proxy scenarios, which may block some targets. See `finalRules` below for how to allow them.
+This outbound has a default safety policy in server-side and reverse-proxy scenarios, which may block some targets. See `firewall` below for how to allow them.
 :::
 
 ## OutboundConfigurationObject
@@ -20,8 +20,7 @@ This outbound has a default safety policy in server-side and reverse-proxy scena
       "settings": {
         "redirect": "127.0.0.1:3366",
         "userLevel": 0,
-        "proxyProtocol": 0,
-        "finalRules": [
+        "firewall": [
           {
             "action": "block",
             "network": "tcp",
@@ -57,17 +56,9 @@ User level. Connections will use the [Local Policy](../policy.md#levelpolicyobje
 
 The value of `userLevel` corresponds to the value of `level` in [policy](../policy.md#policyobject). If not specified, it defaults to 0.
 
-> `proxyProtocol`: number
+> `firewall`: \[ [FirewallRuleObject](#firewallruleobject) \]
 
-PROXY protocol is usually used with `redirect` to redirect traffic to Nginx or other backend services that have the PROXY protocol enabled. If the backend service does not support PROXY protocol, the connection will be disconnected.
-
-The value of `proxyProtocol` is the PROXY protocol version number. Options are `1` or `2`. If not specified, it defaults to `0` (disabled).
-
-> `finalRules`: \[ [FinalRuleObject](#finalruleobject) \]
-
-Matches Freedom final outbound rules in order, and allows or blocks connection targets.
-
-Compared with blocking in `routing`, `finalRules` applies at Freedom's final outbound stage, both before and after dialing. UDP is also checked packet by packet during send and receive, making enforcement stricter and more thorough. Each rule match takes about 50-150 ns, so performance is not a concern.
+Freedom checks the destination before dialing. For domain names it also checks the actual remote IP after connecting. If you set `redirect`, the rules apply to the rewritten destination. The first matching rule wins at each check. Freedom also checks individual UDP packets in both directions. A packet blocked at this stage is silently dropped without applying `delay`, `logLevel`, or `reply`.
 
 ::: details When the target is a domain name
 When the target is a domain name and rules need to be applied, Freedom resolves it according to `sockopt.domainStrategy` before dialing, then checks every returned IP against the rules in order. If any IP is blocked, the entire request is blocked.
@@ -78,7 +69,7 @@ Each UDP packet addressed to a domain name also triggers domain resolution when 
 :::
 
 ::: tip
-If `sockopt.dialerProxy` is configured for this outbound, Freedom is no longer the final outbound, so it does not apply `finalRules` or the default safety policy described below.
+If `sockopt.dialerProxy` is configured for this outbound, Freedom is no longer the final outbound, so it does not apply `firewall` or the default safety policy described below.
 :::
 
 ::: warning
@@ -89,7 +80,7 @@ If no explicit rule matches, the built-in fallback rule is used: traffic from th
 If the server needs to allow clients to access some internal services, explicitly configure `allow` rules and limit them to the necessary `network`, `ip`, and `port` whenever possible.
 :::
 
-### FinalRuleObject
+### FirewallRuleObject
 
 ```json
 {
@@ -97,7 +88,11 @@ If the server needs to allow clients to access some internal services, explicitl
   "network": "tcp,udp",
   "port": "53,443",
   "ip": ["10.0.0.0/8", "2001:db8::/32"],
-  "blockDelay": "30-90"
+  "delay": "30-90",
+  "logLevel": "info",
+  "reply": {
+    "type": "none"
+  }
 }
 ```
 
@@ -122,8 +117,35 @@ Target port range. The syntax is the same as [`port` in routing rules](../routin
 
 An array where each item represents an IP range. The rule takes effect when an item matches the target IP. The syntax is the same as [`ip` in routing rules](../routing.md#ruleobject). If omitted, all IPs are matched.
 
-> `blockDelay`: string
+The next three fields apply only to `"action": "block"`. Using them in an `allow` rule causes a configuration error.
 
-Sets how long the blackhole state lasts after a blocking rule matches.
+> `delay`: number | string
 
-When a rule's `action` is `block` and the target matches, Freedom puts the connection into a blackhole state and closes it after this duration expires. The unit is seconds. It can be written as a fixed value or a range, for example `30` or `30-90`. If omitted, it defaults to `30-90`, which means a random value within that range.
+How long Freedom discards incoming data before closing a blocked connection, in seconds. Use a fixed value such as `30` or a range such as `"30-90"` (the default, chosen at random). Set `0` to skip the delay.
+
+> `logLevel`: "none" | "debug" | "info" | "warning" | "error"
+
+Log level for connections blocked by this rule. Defaults to `info`. Use `none` to suppress these messages.
+
+> `reply`: [ReplyObject](#replyobject)
+
+Sends a single reply to the client when a connection is blocked. By default no reply is sent. After sending a nonempty reply, Freedom waits one extra second before starting `delay`.
+
+### ReplyObject
+
+```json
+{
+  "type": "custom",
+  "customResponseData": ""
+}
+```
+
+> `type`: "none" | "http" | "custom"
+
+- `none` (default) sends no reply.
+- `http` returns HTTP 403 Forbidden.
+- `custom` sends the bytes decoded from `customResponseData`.
+
+> `customResponseData`: string
+
+Used only when `type` is `custom`. The response data must be Base64-encoded.

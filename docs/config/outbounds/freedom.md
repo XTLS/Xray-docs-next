@@ -3,7 +3,7 @@
 Freedom 是一个直连出站协议，通常也是流量的终结点：它接收上游传来的 TCP 或 UDP 流量，并直接向最终目标地址发起连接、收发数据。
 
 ::: warning
-该出站在服务器端和反向代理端存在默认安全策略，可能会阻止一些目标，放行方式见下文 `finalRules`。
+该出站在服务器端和反向代理端存在默认安全策略，可能会阻止一些目标，放行方式见下文 `firewall`。
 :::
 
 ## OutboundConfigurationObject
@@ -20,8 +20,7 @@ Freedom 是一个直连出站协议，通常也是流量的终结点：它接收
       "settings": {
         "redirect": "127.0.0.1:3366",
         "userLevel": 0,
-        "proxyProtocol": 0,
-        "finalRules": [
+        "firewall": [
           {
             "action": "block",
             "network": "tcp",
@@ -57,17 +56,9 @@ Freedom 会将连接的当前目标地址和端口改写为 `redirect` 中指定
 
 userLevel 的值, 对应 [policy](../policy.md#policyobject) 中 `level` 的值。如不指定，默认为 0。
 
-> `proxyProtocol`: number
+> `firewall`: \[ [FirewallRuleObject](#firewallruleobject) \]
 
-PROXY protocol 通常配合 `redirect` 重定向到开启了 PROXY protocol 协议的 Nginx 或其他后端服务中。如果后端服务不支持 PROXY protocol 协议，连接将会被断开。
-
-proxyProtocol 的值为 PROXY protocol 版本号，可选 `1` 或 `2`，如不指定，默认为 `0` 不启用。
-
-> `finalRules`: \[ [FinalRuleObject](#finalruleobject) \]
-
-按顺序匹配 Freedom 最终出站规则，用于放行或阻止连接目标。
-
-相比在 `routing` 中封锁，`finalRules` 在 Freedom 最终出站阶段、拨号前后匹配；此外 UDP 在收发时还会逐包匹配因此更严谨、彻底。（每条规则匹配耗时约 50~150ns 无需担心性能）
+Freedom 在拨号前检查目标地址，目标为域名时还会在拨号后检查实际连接的 IP。配置了 `redirect` 时，检查的是改写后的目标。每次检查都按顺序使用第一条匹配的规则。UDP 收发时还会逐包检查，命中阻止规则的单个数据包会被直接丢弃，不触发 `delay`、`logLevel` 或 `reply`。
 
 ::: details 目标为域名？
 目标为域名且需要执行规则时，Freedom 会在拨号前按照 `sockopt.domainStrategy` 解析域名，然后对返回的所有 IP 分别按规则顺序匹配；只要其中一个 IP 被阻止，就会阻止整个请求。
@@ -78,7 +69,7 @@ proxyProtocol 的值为 PROXY protocol 版本号，可选 `1` 或 `2`，如不�
 :::
 
 ::: tip
-若此出站配置了 `sockopt.dialerProxy`，Freedom 就不再是最终出站，因此不会执行 `finalRules` 或下述默认安全策略。
+若此出站配置了 `sockopt.dialerProxy`，Freedom 就不再是最终出站，因此不会执行 `firewall` 或下述默认安全策略。
 :::
 
 ::: warning
@@ -89,7 +80,7 @@ proxyProtocol 的值为 PROXY protocol 版本号，可选 `1` 或 `2`，如不�
 若服务器端需要允许客户端访问某些内网服务，应显式配置 `allow` 规则，并尽量只放行必要的 `network`、`ip` 和 `port`。
 :::
 
-### FinalRuleObject
+### FirewallRuleObject
 
 ```json
 {
@@ -97,7 +88,11 @@ proxyProtocol 的值为 PROXY protocol 版本号，可选 `1` 或 `2`，如不�
   "network": "tcp,udp",
   "port": "53,443",
   "ip": ["10.0.0.0/8", "2001:db8::/32"],
-  "blockDelay": "30-90"
+  "delay": "30-90",
+  "logLevel": "info",
+  "reply": {
+    "type": "none"
+  }
 }
 ```
 
@@ -122,8 +117,35 @@ proxyProtocol 的值为 PROXY protocol 版本号，可选 `1` 或 `2`，如不�
 
 一个数组，数组内每一项代表一个 IP 范围。当某一项匹配目标 IP 时，此规则生效。写法与 [路由规则中的 `ip`](../routing.md#ruleobject) 一致。省略时匹配所有 IP。
 
-> `blockDelay`: string
+以下三个字段仅适用于 `"action": "block"`，在 `allow` 规则中设置会导致配置报错。
 
-设置阻止规则命中后的黑洞持续时间。
+> `delay`: number | string
 
-当规则的 `action` 为 `block` 且命中目标时，Freedom 会让连接进入黑洞状态，并在这段时间结束后关闭连接。单位为秒，可以写成固定值或范围，例如 `30` 或 `30-90`。省略时默认为 `30-90` 即此范围内随机一个值。
+阻止连接后，Freedom 丢弃传入的数据，最多等待指定秒数后关闭连接。可填固定值（如 `30`）或范围（如 `"30-90"`，默认在此范围内随机选取）。填 `0` 表示不等待。
+
+> `logLevel`: "none" | "debug" | "info" | "warning" | "error"
+
+此规则阻止连接时的日志级别，默认为 `info`。`none` 表示不记录此规则的阻止日志。
+
+> `reply`: [ReplyObject](#replyobject)
+
+连接被阻止时向客户端发送一次响应。默认不响应。发送非空响应后，Freedom 会额外等待 1 秒，再开始计算 `delay`。
+
+### ReplyObject
+
+```json
+{
+  "type": "custom",
+  "customResponseData": ""
+}
+```
+
+> `type`: "none" | "http" | "custom"
+
+- `none`（默认）：不响应。
+- `http`：返回 HTTP 403 Forbidden。
+- `custom`：返回 `customResponseData` 解码后的原始字节。
+
+> `customResponseData`: string
+
+仅在 `type` 为 `custom` 时使用。格式为 Base64 编码后的数据。
