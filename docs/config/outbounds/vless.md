@@ -144,11 +144,35 @@ Multiplex 可在一条底层连接上多路复用以传输数个代理请求，�
 ```json
 {
   "multiplex": {
-    "concurrency": 8
+    "maxInnerConns": 8,
+    "maxReuseTimes": 1024,
+    "xudpMaxInnerConns": 0,
+    "xudpMaxReuseTimes": 1024,
+    "xudpProxyUDP443": "reject"
   }
 }
 ```
 
-> `concurrency`: number
+> `maxInnerConns`: number
 
-每条底层连接上允许并发的流数量上限，`0` 代表禁用 mux。当所有正在工作的 mux 连接都已达到并发上限时，新流会打开新的底层连接。
+每条底层连接上同时活跃的子连接数上限。所有底层连接都已达到该限制时，Xray 会建立新的底层连接。默认为 `0`，即禁用 Mux。
+
+> `maxReuseTimes`: number
+
+每条底层连接可以被复用的最大次数，超出后该底层即不再复用。默认为 `1024`。
+
+> `xudpMaxInnerConns`: number
+
+同 `xudpMaxInnerConns`，对 XUDP 专用池生效。默认为 `0` 即禁用 XUDP 专用池。此时 UDP 代理行为回退到和 TCP 共用 Mux（若 Mux 启用）或普通 UDP 处理流程。
+
+> `xudpMaxReuseTimes`: number
+
+同 `maxReuseTimes`，对 XUDP 专用池生效。
+
+> `xudpProxyUDP443`: "reject" | "allow" | "skip"
+
+启用 Multiplex 时，如何处理发往 UDP 443 端口的流量（如 QUIC）。
+
+- `reject`（默认）：拒绝。
+- `allow`：与其他 UDP 流量一样复用。
+- `skip`：跳过 Multiplex，仍由当前出站转发。

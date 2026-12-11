@@ -144,11 +144,35 @@ Do not confuse or use this together with multiplexing built into the transport l
 ```json
 {
   "multiplex": {
-    "concurrency": 8
+    "maxInnerConns": 8,
+    "maxReuseTimes": 1024,
+    "xudpMaxInnerConns": 0,
+    "xudpMaxReuseTimes": 1024,
+    "xudpProxyUDP443": "reject"
   }
 }
 ```
 
-> `concurrency`: number
+> `maxInnerConns`: number
 
-The maximum number of concurrent streams allowed per underlying connection; `0` disables mux. When all active mux connections have reached their concurrency limit, a new stream will open a new underlying connection.
+Maximum number of simultaneously active streams per underlying connection. When all underlying connections reach this limit, Xray opens a new one. The default value of `0` disables Mux.
+
+> `maxReuseTimes`: number
+
+Maximum number of times each underlying connection can be reused. Once this limit is reached, Xray stops reusing the connection. Defaults to `1024`.
+
+> `xudpMaxInnerConns`: number
+
+Same as `maxInnerConns`, but for the dedicated XUDP pool. The default value of `0` disables this pool. In that case, UDP shares Mux connections with TCP if Mux is enabled. Otherwise, Xray handles UDP traffic as usual.
+
+> `xudpMaxReuseTimes`: number
+
+Same as `maxReuseTimes`, but for the dedicated XUDP pool.
+
+> `xudpProxyUDP443`: "reject" | "allow" | "skip"
+
+Controls traffic to UDP port 443 (such as QUIC) when Multiplex is active.
+
+- `reject` (default) drops the traffic.
+- `allow` multiplexes it like other UDP traffic.
+- `skip` bypasses Multiplex and sends it through the same outbound.
