@@ -45,10 +45,16 @@ It can be used to tune transparent proxying, DNS resolution strategy, and many o
 
 > `mark`: number
 
-An integer. When non-zero, outbound connections are marked with this value through `SO_MARK`.
+An integer. When non-zero, marks connections with this value via `SO_MARK`. Available for both outbound and inbound; Linux only, and requires `CAP_NET_ADMIN`.
 
-- Linux only.
-- Requires `CAP_NET_ADMIN`.
+- **For Outbound**: Sets `SO_MARK` on outbound connections.
+- **For Inbound**:
+  - Sets `SO_MARK` on the inbound listening socket. Per Linux kernel behavior, TCP connections established via `accept` from this listening socket inherit the mark, affecting packets sent back by Xray to clients.
+  - In [tunnel](../inbounds/tunnel.md) (formerly `dokodemo-door`) TProxy transparent proxy scenarios, sets `SO_MARK` on the UDP reply socket with a spoofed source address.
+
+::: tip
+`mark` configured on an inbound applies only to the inbound itself and is **not** automatically propagated to subsequent outbound connections (such as routed outbounds or built-in DNS requests). To mark outbound traffic, configure `mark` in the `sockopt` of the corresponding outbound.
+:::
 
 > `tcpMaxSeg`: number
 

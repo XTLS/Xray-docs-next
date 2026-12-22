@@ -45,10 +45,16 @@ Sockopt 用于配置底层网络行为。
 
 > `mark`: number
 
-一个整数。当其值非零时，在 outbound 连接上以此数值标记 SO_MARK。
+一个整数。当其值非零时，以此数值为连接标记 `SO_MARK`。可用于 outbound 和 inbound，仅适用于 Linux 系统，且需要 `CAP_NET_ADMIN` 权限。
 
-- 仅适用于 Linux 系统。
-- 需要 CAP_NET_ADMIN 权限。
+- **对于 Outbound**：在出站连接上标记 `SO_MARK`。
+- **对于 Inbound**：
+  - 为入站监听 Socket 设置 `SO_MARK`。根据 Linux 内核行为，经由该监听 Socket `accept` 建立的 TCP 连接会继承该标记，从而影响 Xray 回传给客户端的数据包。
+  - 在 [tunnel](../inbounds/tunnel.md)（旧称 `dokodemo-door`）的 TProxy 透明代理场景下，为伪装源地址的 UDP 回包 Socket 设置 `SO_MARK`。
+
+::: tip
+入站配置的 `mark` 仅作用于入站自身，**不会**自动传递给后续的出站连接（如路由转发的出站或内置 DNS 请求）。如需标记出站流量，请在对应 outbound 的 `sockopt` 中配置 `mark`。
+:::
 
 > `tcpMaxSeg`: number
 
