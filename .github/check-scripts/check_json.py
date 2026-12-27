@@ -1,11 +1,11 @@
-# Validate that all ```json code blocks contain valid JSONC (JSON with comments).
+# Validate fenced JSON and JSONC examples in Markdown.
 import json
 import re
 import sys
 from pathlib import Path
 
-CODEBLOCK_START = re.compile(r"^```json\w*")
-CODEBLOCK_END = re.compile(r"^```\s*$")
+FENCE = re.compile(r"`{3,}|~{3,}")
+JSON_LANGUAGE = re.compile(r"jsonc?(?=$|[\s:{])", re.IGNORECASE)
 VITEPRESS_ANNOTATION = re.compile(r"\[!code [^\]]*\]")
 LINE_END = re.compile(r"[\r\n]")
 COMMENT_CHAR = re.compile(r"[^\r\n]")
@@ -51,25 +51,38 @@ def strip_jsonc_comments(text: str) -> str:
 def check_file(path: Path) -> list[str]:
     errors = []
     lines = path.read_text(encoding="utf-8").splitlines()
-    block_start = -1
-
-    for i, line in enumerate(lines):
-        stripped = line.strip()
-        if CODEBLOCK_START.match(stripped):
-            block_start = i
+    i = 0
+    while i < len(lines):
+        line = lines[i].lstrip()
+        opening = FENCE.match(line)
+        i += 1
+        if not opening:
             continue
-        if CODEBLOCK_END.match(stripped) and block_start >= 0:
-            block_lines = lines[block_start + 1 : i]
-            block_lines = [
-                VITEPRESS_ANNOTATION.sub("", l) for l in block_lines
-            ]
-            fragment = "\n".join(block_lines)
-            try:
-                json.loads(strip_jsonc_comments(fragment))
-            except json.JSONDecodeError as e:
-                rel = path.as_posix()
-                errors.append(f"  {rel}:{block_start + 1}  {e}")
-            block_start = -1
+
+        marker = opening[0]
+        info = line[opening.end() :].strip()
+        if marker[0] == "`" and "`" in info:
+            continue
+
+        # Skip the entire fence, including examples inside Markdown code blocks.
+        start = i
+        while i < len(lines):
+            closing = lines[i].strip()
+            if closing.startswith(marker) and not closing.strip(marker[0]):
+                break
+            i += 1
+        end = i
+        i += 1
+        if not JSON_LANGUAGE.match(info):
+            continue
+
+        fragment = "\n".join(
+            VITEPRESS_ANNOTATION.sub("", line) for line in lines[start:end]
+        )
+        try:
+            json.loads(strip_jsonc_comments(fragment))
+        except json.JSONDecodeError as e:
+            errors.append(f"  {path.as_posix()}:{start}  {e}")
 
     return errors
 
@@ -79,9 +92,6 @@ def main() -> int:
     all_errors: list[str] = []
 
     for md in sorted(root.rglob("*.md")):
-        text = md.read_text(encoding="utf-8")
-        if "```json" not in text:
-            continue
         all_errors.extend(check_file(md))
 
     if all_errors:
