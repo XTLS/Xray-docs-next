@@ -7,35 +7,45 @@ from pathlib import Path
 CODEBLOCK_START = re.compile(r"^```json\w*")
 CODEBLOCK_END = re.compile(r"^```\s*$")
 VITEPRESS_ANNOTATION = re.compile(r"\[!code [^\]]*\]")
+LINE_END = re.compile(r"[\r\n]")
+COMMENT_CHAR = re.compile(r"[^\r\n]")
 
 
 def strip_jsonc_comments(text: str) -> str:
-    result = []
-    for line in text.splitlines():
-        stripped = line.lstrip()
-        if stripped.startswith("//"):
-            result.append("")
+    result = list(text)
+    in_string = False
+    offset = 0
+
+    while offset < len(text):
+        char = text[offset]
+        if in_string:
+            if char == "\\":
+                offset += 2
+                continue
+            if char == '"':
+                in_string = False
+        elif char == '"':
+            in_string = True
+        elif char == "/":
+            if text.startswith("//", offset):
+                newline = LINE_END.search(text, offset + 2)
+                end = newline.start() if newline else len(text)
+            elif text.startswith("/*", offset):
+                close = text.find("*/", offset + 2)
+                if close == -1:
+                    raise json.JSONDecodeError("Unterminated block comment", text, offset)
+                end = close + 2
+            else:
+                offset += 1
+                continue
+
+            # Comments are whitespace and must preserve JSON error positions.
+            result[offset:end] = COMMENT_CHAR.sub(" ", text[offset:end])
+            offset = end
             continue
-        if "//" in line:
-            in_str = False
-            escape = False
-            cut = -1
-            for i, ch in enumerate(line):
-                if escape:
-                    escape = False
-                    continue
-                if ch == "\\":
-                    escape = True
-                    continue
-                if ch == '"':
-                    in_str = not in_str
-                if not in_str and line[i : i + 2] == "//":
-                    cut = i
-                    break
-            if cut >= 0:
-                line = line[:cut]
-        result.append(line)
-    return "\n".join(result)
+        offset += 1
+
+    return "".join(result)
 
 
 def check_file(path: Path) -> list[str]:
@@ -54,9 +64,8 @@ def check_file(path: Path) -> list[str]:
                 VITEPRESS_ANNOTATION.sub("", l) for l in block_lines
             ]
             fragment = "\n".join(block_lines)
-            cleaned = strip_jsonc_comments(fragment)
             try:
-                json.loads(cleaned)
+                json.loads(strip_jsonc_comments(fragment))
             except json.JSONDecodeError as e:
                 rel = path.as_posix()
                 errors.append(f"  {rel}:{block_start + 1}  {e}")
