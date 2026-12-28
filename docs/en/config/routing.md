@@ -68,6 +68,7 @@ When a rule points to a load balancer, Xray will select an outbound through this
   "sourceIP": ["10.0.0.1"],
   "localIP": ["192.168.0.25"],
   "user": ["love@xray.com"],
+  "userLevel": "1,3-5",
   "vlessRoute": "53,443,1000-2000",
   "inboundTag": ["tag-vmess"],
   "protocol": ["http", "tls", "quic", "bittorrent"],
@@ -161,6 +162,12 @@ Ineffective for UDP (due to UDP being message-oriented, tracking is not possible
 An array, where each item is an email address. The rule takes effect when an item matches the source user.
 
 Similar to domains, it also supports regex matching starting with `regexp:`. (Similarly, need to replace `\` with `\\`, see explanation in domain section).
+
+> `userLevel`: number | string
+
+Matches the inbound user's level (`level`). The syntax is the same as for `port`, with values ranging from `0` to `65535` (uint16). For example, `"1,3-5"` matches users with level `1`, `3`, `4`, or `5`.
+
+`0` is a wildcard. If `userLevel` includes `0`, all connections satisfy this condition, including those with no user information.
 
 > `vlessRoute`: number | string
 

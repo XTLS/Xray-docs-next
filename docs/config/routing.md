@@ -68,6 +68,7 @@ Lua 脚本文件路径，默认为空字符串。设置后，路由选择由 Lua
   "sourceIP": ["10.0.0.1"],
   "localIP": ["192.168.0.25"],
   "user": ["love@xray.com"],
+  "userLevel": "1,3-5",
   "vlessRoute": "53,443,1000-2000",
   "inboundTag": ["tag-vmess"],
   "protocol": ["http", "tls", "quic", "bittorrent"],
@@ -161,6 +162,12 @@ Lua 脚本文件路径，默认为空字符串。设置后，路由选择由 Lua
 一个数组，数组内每一项是一个邮箱地址。当某一项匹配来源用户时，此规则生效。
 
 类似于域名，其也支持类似 `regexp:` 开头的正则进行匹配。（同样需要替换`\`为`\\`, 见 domain 部分的解释）
+
+> `userLevel`: number | string
+
+匹配入站用户的等级（`level`）。写法同 `port`，取值范围为 `0` 到 `65535`（uint16）。例如，`"1,3-5"` 匹配等级为 `1`、`3`、`4` 或 `5` 的用户。
+
+`0` 是通配符。只要 `userLevel` 包含 `0`，所有连接都满足此条件，包括没有用户信息的连接。
 
 > `vlessRoute`: number | string
 
