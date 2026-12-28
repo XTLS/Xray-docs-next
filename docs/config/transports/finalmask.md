@@ -513,6 +513,58 @@ Salamander 混淆。（来自 Hysteria2）
 
 连接不通需要 debug 级别日志，可能的影响因素有 stun提供商 realm提供商
 
+### turn
+
+TURN（Traversal Using Relays around NAT）UDP 中继。当前实现为**仅客户端、仅 UDP**：通过标准 TURN 服务器为该 FinalMask 下的 UDP 连接申请中继地址和权限，将 UDP 数据经 TURN 服务器转发至目标。
+
+> 仅支持 UDP 传输和 UDP 中继分配。不支持 TURN over TCP/TLS（`turns:`、`transport=tcp`）、TURN 服务端、RFC 6062（TCP 中继）以及 RFC 6156（IPv6 中继分配）；也不内置任何公共 TURN 服务器或默认凭据。
+
+```json
+{
+  "type": "turn",
+  // [!field focus]
+  "settings": {
+    "servers": [
+      {
+        "server": "turn.example.com:3478",
+        "username": "your-username",
+        "password": "your-password"
+      }
+    ],
+    "timeout": 5000,
+    "lifetime": 600,
+    "idle": 300,
+    "noChannelBind": false
+  }
+}
+```
+
+如果同一 `udp` 数组还配置了其它 mask，`turn` 必须放在**最后一项**（最外层），其它 mask 放在它前面（内侧）。同一份 `turn` 配置下的所有 UDP 连接共享一个 TURN allocation；allocation 在首个 UDP 连接时按 `servers` 顺序尝试建立，直到某个服务器成功，全部失败才返回错误。
+
+`servers`: 必填，非空数组。每一项表示一个候选 TURN 服务器及其凭据；配置解析时会校验每一项，任意一项无效都会导致配置加载失败。
+
+`servers[n].server`: 必填，TURN 服务器地址。支持 `host[:port]`、`turn:host[:port]`、`turn://host[:port]`，以及可选的 `?transport=udp`。省略端口时默认为 `3478`。IPv6 地址写成 `[addr]:port`，例如 `[2001:db8::1]:3478`。不支持 `turns:`（TURN over TLS）、`stun:` / `stuns:`、非 `udp` 的 `transport` 值；地址中也不能包含路径或用户信息。
+
+`servers[n].username` / `servers[n].password`: 必填，TURN 服务器的长期凭据，两者都不能为空。不提供默认账号，也不支持自动申请或刷新动态凭据（例如通过 TURN REST API 获取的临时凭据）。使用带有效期的临时凭据时，需要在过期前自行更新配置并重载或重启 Xray。
+
+`timeout`: 单位毫秒。STUN/TURN 请求的超时时间，包括建立 allocation、刷新、创建权限、ChannelBind 以及等待进行中的权限请求。默认 `5000`，有效范围 `500`–`30000`，超出范围的值会被截断到该范围内。请求会在超时前退避重发。
+
+`lifetime`: 单位秒。请求的 TURN allocation 生命周期。默认 `600`。配置值与服务器返回的生命周期都会被限制在 `60`–`3600` 秒之间。客户端在协商生命周期的约 2/3 时发送 Refresh 刷新 allocation；连续刷新失败 3 次后会关闭当前 allocation，后续连接会重新建立 allocation。
+
+`idle`: 单位秒。最后一个连接关闭后 allocation 的空闲保留时间。默认 `300`，有效范围 `1`–`3600`，超出范围的值会被截断到该范围内。空闲时间达到后，客户端发送 lifetime 为 `0` 的 Refresh 释放 allocation；在此期间建立的新连接可以复用该 allocation。长时间没有连接引用的 peer 状态也会在空闲超时后清理。
+
+`noChannelBind`: 布尔值，默认 `false`。设为 `true` 时禁用 ChannelBind/ChannelData 优化，始终使用 Send Indication 与 Data Indication 收发数据（仍然需要 CreatePermission）；适用于 TURN 服务器或中间设备不支持、限制 ChannelBind 的场景。
+
+默认启用 ChannelBind 优化：对同一目标发送 4 个 UDP 包后会异步尝试绑定通道，成功后使用更省开销的 ChannelData 发送；通道与权限会周期性刷新，绑定失败后延迟重试。绑定失败或 ChannelData 写入失败时会回退到 Send/Data Indication。
+
+权限（CreatePermission）按目标地址惰性创建并批量刷新；支持长期凭据认证以及 `401 Unauthorized`、`438 Stale Nonce` 的质询重试。
+
+目标为域名时，会先解析为 IP 再申请权限。目标地址必须可被 TURN 服务器访问并符合其策略；若 TURN 服务器拒绝权限（例如返回 `turn: create permission rejected: 403`），通常表示该目标地址被 TURN 服务策略禁止（如私有、环回、链路本地、组播等非公网地址，或服务商限制的网段），这不是本地配置错误。
+
+单个 UDP 载荷最大为 65443 字节，超过会被拒绝。TURN 封装会增加协议开销，建议为上层 UDP 协议设置适当的 MTU（例如 1280 字节）以避免 IP 分片。
+
+TURN 只负责 UDP 中继，不感知上层协议；适用于 Hysteria、WireGuard、mKCP 等使用 UDP 的传输。使用公共 TURN 服务（如 Cloudflare Realtime TURN）前，请查阅其关于凭据有效期、允许的目标地址范围和流量限制的说明。
+
 ### udphop
 
 ```json

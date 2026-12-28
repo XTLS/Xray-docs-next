@@ -513,6 +513,58 @@ Self-built https://github.com/apernet/hysteria-realm-server
 
 Connection failures require debug-level logging. Possible contributing factors include the STUN provider, the Realm provider
 
+### turn
+
+TURN (Traversal Using Relays around NAT) UDP relay. This is currently **client-only and UDP-only**: for UDP connections using this FinalMask, it requests a relay allocation and permissions from a standard TURN server and forwards UDP packets through it.
+
+> Only UDP transport and UDP relay allocations are supported. TURN over TCP/TLS (`turns:`, `transport=tcp`), the TURN server side, RFC 6062 (TCP allocations) and RFC 6156 (IPv6 relay allocations) are not supported. No public TURN server or default credentials are bundled.
+
+```json
+{
+  "type": "turn",
+  // [!field focus]
+  "settings": {
+    "servers": [
+      {
+        "server": "turn.example.com:3478",
+        "username": "your-username",
+        "password": "your-password"
+      }
+    ],
+    "timeout": 5000,
+    "lifetime": 600,
+    "idle": 300,
+    "noChannelBind": false
+  }
+}
+```
+
+If other masks are configured in the same `udp` array, `turn` must be the **last item** (the outermost layer); put the other masks before it (inner). All UDP connections using the same `turn` configuration share one TURN allocation. The allocation is created lazily on the first UDP connection, trying servers in the order of `servers` until one succeeds; an error is returned only if all fail.
+
+`servers`: Required, non-empty array. Each item describes a candidate TURN server and its credentials. Every item is validated when the configuration is loaded; any invalid item fails the configuration.
+
+`servers[n].server`: Required TURN server address. Supports `host[:port]`, `turn:host[:port]`, `turn://host[:port]`, optionally with `?transport=udp`. Defaults to port `3478` when omitted. IPv6 addresses use `[addr]:port`, e.g. `[2001:db8::1]:3478`. `turns:` (TURN over TLS), `stun:` / `stuns:`, non-`udp` `transport` values, and addresses containing a path or user info are rejected.
+
+`servers[n].username` / `servers[n].password`: Required TURN long-term credentials; neither may be empty. No default account is provided, and dynamic credentials (for example via the TURN REST API) are not fetched or refreshed automatically. When temporary credentials are used, update the configuration and reload or restart Xray before they expire.
+
+`timeout`: Milliseconds. Timeout for STUN/TURN requests, including allocation, refresh, permission creation, ChannelBind and waiting for an in-progress permission request. Defaults to `5000`; clamped to `500`–`30000`. Requests are retransmitted with backoff within this timeout.
+
+`lifetime`: Seconds. Requested TURN allocation lifetime. Defaults to `600`. Both the configured value and the lifetime returned by the server are clamped to `60`–`3600` seconds. The allocation is refreshed at about 2/3 of the negotiated lifetime; after 3 consecutive refresh failures the allocation is closed and later connections create a new one.
+
+`idle`: Seconds. How long the allocation is kept after the last connection closes. Defaults to `300`; clamped to `1`–`3600`. After the idle time, a Refresh with lifetime `0` is sent to release the allocation; a new connection within this interval reuses it. Peer state with no active connections is also cleaned up after idling.
+
+`noChannelBind`: Boolean, defaults to `false`. When `true`, disables the ChannelBind/ChannelData optimization and always sends and receives data with Send/Data Indications (CreatePermission is still required). Useful when the TURN server or an intermediary does not support or restricts ChannelBind.
+
+By default, the ChannelBind optimization is enabled: after 4 UDP packets have been sent to a peer, the client asynchronously tries to bind a channel and then sends with ChannelData; permissions and channels are refreshed periodically, and a failed bind is retried after a delay. If binding or a ChannelData write fails, the client falls back to Send/Data Indications.
+
+Permissions (CreatePermission) are created lazily per peer and refreshed in batches. Long-term credential authentication and retries for `401 Unauthorized` and `438 Stale Nonce` are supported.
+
+When the destination is a domain name, it is resolved to an IP before requesting permission. The destination must be reachable from the TURN server and allowed by its policy; if the TURN server rejects permission (for example `turn: create permission rejected: 403`), the target address is usually forbidden by the TURN service (such as private, loopback, link-local or multicast addresses, or ranges restricted by the provider), not a local configuration error.
+
+A single UDP payload may be at most 65443 bytes; larger payloads are rejected. TURN encapsulation adds protocol overhead, so keep the MTU of upper-layer UDP protocols moderate (for example 1280 bytes) to avoid IP fragmentation.
+
+TURN only relays UDP and is independent of upper-layer protocols; it works with UDP-based transports such as Hysteria, WireGuard and mKCP. Before using a public TURN service (e.g. Cloudflare Realtime TURN), check its documentation for credential lifetime, allowed destination ranges and rate limits.
+
 ### udphop
 
 ```json
