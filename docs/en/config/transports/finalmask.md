@@ -354,6 +354,7 @@ With `"type": "exp"`, `packet` is an expression string that builds one noise pac
 - `<t>`: the current Unix time in seconds, 4 bytes big endian
 - `<c>`: a counter, 4 bytes big endian, increased by one each time
 - `<n>`: 8 random bytes
+- `<stun>`: a STUN binding request with a valid FINGERPRINT, use it alone
 
 For example `{"type": "exp", "packet": "<b 0d0a0d0a><t><r 24>"}` sends `\r\n\r\n`, the timestamp and 24 random bytes as one packet.
 

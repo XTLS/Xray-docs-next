@@ -354,6 +354,7 @@ FinalMask 在核心处理完包括 TLS/REALITY 在内的传输层加密后，对
 - `<t>`：当前 Unix 时间（秒），4 字节大端
 - `<c>`：计数器，4 字节大端，每次加一
 - `<n>`：8 个随机字节
+- `<stun>`：一个带有效 FINGERPRINT 的 STUN Binding Request，单独使用
 
 例如 `{"type": "exp", "packet": "<b 0d0a0d0a><t><r 24>"}` 会把 `\r\n\r\n`、时间戳和 24 个随机字节作为一个包发送。
 
