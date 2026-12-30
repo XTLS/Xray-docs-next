@@ -2,9 +2,8 @@
 
 Xray поддерживает следующие исходящие протоколы:
 
-- [Blackhole](blackhole.md)
+- [Direct](direct.md)
 - [DNS](dns.md)
-- [Freedom](freedom.md)
 - [HTTP](http.md)
 - [Loopback](loopback.md)
 - [Shadowsocks](shadowsocks.md)

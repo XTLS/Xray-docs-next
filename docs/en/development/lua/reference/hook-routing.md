@@ -65,7 +65,7 @@ On success, trailing `ruleTag` and `err` values may be omitted, for example `ret
 | No outbound selected                                              | Uses the default outbound                                                        |
 | Returned error, invalid return-value type, or execution exception | Logs the error and tries the default outbound                                    |
 
-The default outbound is the first outbound in the configuration; the connection is closed if no default outbound is available. To block traffic, explicitly return a configured [`blackhole`](../../../config/outbounds/blackhole.md) outbound tag instead of relying on this behavior with a nonexistent tag.
+The first outbound in the configuration is the default. If no default outbound is available, the connection is closed. To block traffic, explicitly return the tag of the [blackhole outbound](../../../config/outbounds/direct.md#blackhole). Avoid returning a nonexistent tag.
 
 ## Related Objects
 

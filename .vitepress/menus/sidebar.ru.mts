@@ -85,12 +85,8 @@ export const sidebar: DefaultTheme.Config["sidebar"] = {
       link: "/ru/config/outbounds/",
       collapsed: true,
       items: [
-        {
-          text: "Blackhole",
-          link: "/ru/config/outbounds/blackhole.md"
-        },
+        { text: "Direct", link: "/ru/config/outbounds/direct.md" },
         { text: "DNS", link: "/ru/config/outbounds/dns.md" },
-        { text: "Freedom", link: "/ru/config/outbounds/freedom.md" },
         { text: "HTTP", link: "/ru/config/outbounds/http.md" },
         { text: "Loopback", link: "/ru/config/outbounds/loopback.md" },
         {

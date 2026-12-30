@@ -42,7 +42,7 @@
 
 和入站介绍的一样，因为 UDP 的无连接特性 Xray 无从得知这个请求进入核心的原目标 IP (举个例子，在同一个 QUIC 连接里它甚至可能变动)，所以这个功能无法生效。
 
-> `protocol`: "blackhole" | "dns" | "freedom" | "http" | "loopback" | "shadowsocks" | "socks" | "trojan" | "vless" | "vmess" | "hysteria" | "wireguard" | "masque"
+> `protocol`: "direct" | "dns" | "http" | "loopback" | "shadowsocks" | "socks" | "trojan" | "vless" | "vmess" | "hysteria" | "wireguard" | "masque"
 
 连接协议名称，可选的协议列表见左侧 [出站协议](./outbounds/)。
 
@@ -64,12 +64,12 @@
 
 > `targetStrategy`: "AsIs" | "UseIP" | "UseIPv6v4" | "UseIPv6" | "UseIPv4v6" | "UseIPv4" | "ForceIP" | "ForceIPv6v4" | "ForceIPv6" | "ForceIPv4v6" | "ForceIPv4"
 
-适用于 Freedom 以外的出站，控制被代理请求中的目标域名是否在本地解析为 IP，以及使用何种解析策略。
+适用于 Direct 以外的出站，控制被代理请求中的目标域名是否在本地解析为 IP，以及使用何种解析策略。
 
 默认值为 `AsIs`，即保持目标域名原样发送到远端服务器。各策略的含义与 [sockopt](./transports/sockopt.md#sockoptobject) 中的 `domainStrategy` 基本相同。
 
 ::: tip
 这里控制的是**被代理的请求**，如果出站代理服务器的地址是域名，并需要为这个域名本身选择解析策略，则应配置 [sockopt](./transports/sockopt.md#sockoptobject) 中的 `domainStrategy`。
 
-Freedom 出站的域名解析策略也应配置 `sockopt.domainStrategy`。
+Direct 出站的域名解析策略也应配置 `sockopt.domainStrategy`。
 :::

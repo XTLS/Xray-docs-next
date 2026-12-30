@@ -42,7 +42,7 @@ For example, if the machine has a full IPv4 range `11.4.5.0/24` and listens on `
 
 As mentioned in the inbound introduction, because of the connectionless nature of UDP, Xray cannot know the original destination IP where the request entered the core (for example, in the same QUIC connection, it might even change), so this feature cannot take effect for UDP.
 
-> `protocol`: "blackhole" | "dns" | "freedom" | "http" | "loopback" | "shadowsocks" | "socks" | "trojan" | "vless" | "vmess" | "hysteria" | "wireguard" | "masque"
+> `protocol`: "direct" | "dns" | "http" | "loopback" | "shadowsocks" | "socks" | "trojan" | "vless" | "vmess" | "hysteria" | "wireguard" | "masque"
 
 The connection protocol name. For the list of optional protocols, see [Outbound Protocols](./outbounds/) on the left.
 
@@ -64,12 +64,12 @@ Transport configuration for this outbound.
 
 > `targetStrategy`: "AsIs" | "UseIP" | "UseIPv6v4" | "UseIPv6" | "UseIPv4v6" | "UseIPv4" | "ForceIP" | "ForceIPv6v4" | "ForceIPv6" | "ForceIPv4v6" | "ForceIPv4"
 
-Applies to outbounds other than Freedom. Controls whether the target domain name in a proxied request is resolved locally to an IP and which resolution strategy is used.
+Applies to outbounds other than Direct. Controls whether the target domain name in a proxied request is resolved locally to an IP and which resolution strategy is used.
 
 The default value is `AsIs`, which sends the target domain name unchanged to the remote server. The strategies have essentially the same meanings as `domainStrategy` in [Sockopt](./transports/sockopt.md#sockoptobject).
 
 ::: tip
 This controls **proxied requests**. If the address of the outbound proxy server is a domain name, and you need to select a resolution strategy for the domain name itself, you should configure `domainStrategy` in [Sockopt](./transports/sockopt.md#sockoptobject).
 
-Freedom's domain resolution strategy should also be configured through `sockopt.domainStrategy`.
+Direct's domain resolution strategy should also be configured through `sockopt.domainStrategy`.
 :::
