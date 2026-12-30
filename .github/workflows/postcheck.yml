@@ -7,4 +7,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - run: python -m unittest discover -s .github/check-scripts
       - run: python .github/check-scripts/check_json.py
