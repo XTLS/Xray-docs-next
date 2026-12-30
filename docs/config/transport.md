@@ -63,6 +63,8 @@
 
 数据流的 XHTTP 配置，仅当 `method` 为 `xhttp` 时有效。
 
+<span id="xdrivesettings"></span>
+
 > `xdriveSettings`: object
 
 数据流的 XDrive 配置，仅当 `method` 为 `xdrive` 时有效。

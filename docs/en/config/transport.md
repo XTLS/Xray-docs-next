@@ -63,6 +63,8 @@ RAW configuration for the data stream. Only valid when `method` is `raw`.
 
 XHTTP configuration for the data stream. Only valid when `method` is `xhttp`.
 
+<span id="xdrivesettings"></span>
+
 > `xdriveSettings`: object
 
 XDrive configuration for the data stream. Only valid when `method` is `xdrive`.

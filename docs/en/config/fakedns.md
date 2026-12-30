@@ -94,7 +94,7 @@ When `queryStrategy` is `UseIPv6`, the initialized FakeIP Pool is equivalent to:
 
 ### How to use?
 
-FakeDNS is essentially a [DNS Server](./dns.md#serverobject) that can be used in conjunction with any DNS rules.
+FakeDNS is essentially a [DNS Server](./dns.md#dnsserverobject) that can be used in conjunction with any DNS rules.
 
 It only works when DNS queries are routed to FakeDNS.
 

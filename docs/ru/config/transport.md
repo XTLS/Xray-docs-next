@@ -63,6 +63,8 @@
 
 Настройки XHTTP для потока данных. Действуют только когда `method` равно `xhttp`.
 
+<span id="xdrivesettings"></span>
+
 > `xdriveSettings`: object
 
 Настройки XDrive для потока данных. Действуют только когда `method` равно `xdrive`.
