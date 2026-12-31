@@ -357,6 +357,83 @@ FinalMask 在核心处理完包括 TLS/REALITY 在内的传输层加密后，对
 
 例如 `{"type": "exp", "packet": "<b 0d0a0d0a><t><r 24>"}` 会把 `\r\n\r\n`、时间戳和 24 个随机字节作为一个包发送。
 
+也可以用 Lua 文件生成噪声包，此时用 `script` 代替 `noise`。下面的脚本发送一个带有效 FINGERPRINT 的 STUN Binding Request，`exp` 无法计算它。适用于只放行以 STUN 开头的 UDP 流的网络，例如伊朗：
+
+::: details stun.lua
+
+```json
+{ "type": "noise", "settings": { "script": "stun.lua" } }
+```
+
+```lua
+local noise = require("xray.finalmask.noise")
+
+local iceChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+local function ufrag()
+    local out = ""
+    for _ = 1, 4 do
+        local i = noise.RandomBetween(1, 64)
+        out = out .. iceChars:sub(i, i)
+    end
+    return out
+end
+
+local function xor(a, b)
+    local result, bit = 0, 1
+    while a > 0 or b > 0 do
+        if a % 2 ~= b % 2 then
+            result = result + bit
+        end
+        a = math.floor(a / 2)
+        b = math.floor(b / 2)
+        bit = bit * 2
+    end
+    return result
+end
+
+local crcTable = {}
+for i = 0, 255 do
+    local crc = i
+    for _ = 1, 8 do
+        crc = crc % 2 == 1 and xor((crc - 1) / 2, 0xEDB88320) or crc / 2
+    end
+    crcTable[i] = crc
+end
+
+local function crc32(data)
+    local crc = 0xFFFFFFFF
+    for i = 1, #data do
+        crc = xor(crcTable[xor(crc % 256, data:byte(i))], math.floor(crc / 256))
+    end
+    return xor(crc, 0xFFFFFFFF)
+end
+
+local function u16(n)
+    return string.char(math.floor(n / 256), n % 256)
+end
+
+local function u32(n)
+    return u16(math.floor(n / 65536)) .. u16(n % 65536)
+end
+
+local function attribute(kind, value)
+    return u16(kind) .. u16(#value) .. value .. string.rep("\0", -#value % 4)
+end
+
+function HandleNoise(plan, address)
+    local message = u16(0x0001) .. u16(76) .. u32(0x2112A442) .. noise.Random(12)
+        .. attribute(0x0006, ufrag() .. ":" .. ufrag())
+        .. attribute(0xC057, u32(0x0001000A))
+        .. attribute(0x802A, noise.Random(8))
+        .. attribute(0x0024, u32(0x6E7F1EFF))
+        .. attribute(0x0008, noise.Random(20))
+    plan:Add(message .. attribute(0x8028, u32(xor(crc32(message), 0x5354554E))))
+end
+```
+
+:::
+
 `delay`: 单位毫秒，发送噪声后延迟指定时间后再发下一个。
 
 ### salamander
